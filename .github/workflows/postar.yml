@@ -1,0 +1,37 @@
+name: Postar no Instagram
+on:
+  schedule:            # horario UTC = Brasilia + 3h
+    - cron: '3 12 * * *'   # 9h
+    - cron: '3 16 * * *'   # 13h
+    - cron: '3 22 * * *'   # 19h
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: So testar, sem postar
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: postar
+jobs:
+  postar:
+    # Agendado so roda depois que a variavel LIGADO for "sim"
+    if: github.event_name == 'workflow_dispatch' || vars.LIGADO == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: MIDIA_URL="https://${GITHUB_REPOSITORY%/*}.github.io/${GITHUB_REPOSITORY#*/}" python3 postar.py
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          TESTE: ${{ inputs.teste }}
+      - name: Guardar o que ja saiu
+        if: always()
+        run: |
+          git config user.name postador
+          git config user.email postador@users.noreply.github.com
+          git add postados.json
+          git diff --cached --quiet || { git commit -m "Atualiza postados"; git push; }
