@@ -1,5 +1,5 @@
 """Posta o proximo video da fila no Instagram (API oficial). Sem dependencias."""
-import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import datetime as dt, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 CONTA = 'bem.bolado3d'
 ESPERA = float(os.environ.get('ESPERA', '20'))
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -9,6 +9,9 @@ DIRETO = TOKEN.startswith('IG')
 API = os.environ.get('IG_API') or f'https://graph.{"instagram" if DIRETO else "facebook"}.com/v27.0'
 MIDIA = os.environ.get('MIDIA_URL', '').rstrip('/')
 TESTE = os.environ.get('TESTE', '') == 'true'
+AGENDADO = os.environ.get('EVENTO', '') == 'schedule'
+HORARIOS, TOLERANCIA = (9, 13, 19), dt.timedelta(hours=3)   # Brasilia
+BRT = dt.timezone(dt.timedelta(hours=-3))
 
 def arq(n): return os.path.join(AQUI, n)
 def ler(n):
@@ -41,12 +44,27 @@ def no_ar(url):
 def guardar(feitos):
     with open(arq('postados.json'), 'w', encoding='utf8') as f: json.dump(sorted(feitos), f)
 
+def deve_postar(agora, posts):
+    """O GitHub atrasa ou pula horarios: ha varias tentativas, e so a primeira de cada horario posta."""
+    agora = agora.astimezone(BRT)
+    for h in HORARIOS:
+        inicio = agora.replace(hour=h, minute=0, second=0, microsecond=0)
+        if inicio <= agora < inicio + TOLERANCIA: return not any(p >= inicio for p in posts)
+    return False
+
 def main():
     if not TOKEN: sys.exit('Falta o segredo IG_TOKEN.')
     fila, feitos = ler('fila.json'), set(ler('postados.json'))
     ig = conta()
     # Se um post saiu mas o registro falhou, a legenda ja esta no perfil: nao repete.
-    recentes = {(m.get('caption') or '').strip().split('\n')[0].strip() for m in api('GET', f'{ig}/media', fields='caption', limit=50).get('data', [])}
+    linha = lambda t: (t or '').strip().split('\n')[0].strip()
+    perfil = api('GET', f'{ig}/media', fields='caption,timestamp', limit=50).get('data', [])
+    recentes = {linha(m.get('caption')) for m in perfil}
+    if AGENDADO:
+        nossas = {linha(v['legenda']) for v in fila}
+        posts = [dt.datetime.strptime(m['timestamp'], '%Y-%m-%dT%H:%M:%S%z') for m in perfil if linha(m.get('caption')) in nossas]
+        if not deve_postar(dt.datetime.now(dt.timezone.utc), posts):
+            print('Este horario ja teve post (ou nao e hora de postar). Nada a fazer.'); return
     prox = None
     for v in fila:
         if v['n'] in feitos: continue
