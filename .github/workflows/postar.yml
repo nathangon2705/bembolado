@@ -1,10 +1,9 @@
 name: Postar no Instagram
 on:
-  # PAUSADO a pedido do dono em 2026-12-22. Para religar, tire o # das linhas abaixo.
-  # schedule:            # horario UTC = Brasilia + 3h
-  #   - cron: '3 12 * * *'   # 9h
-  #   - cron: '3 16 * * *'   # 13h
-  #   - cron: '3 22 * * *'   # 19h
+  schedule:            # horario UTC = Brasilia + 3h
+    - cron: '3 12 * * *'   # 9h
+    - cron: '3 16 * * *'   # 13h
+    - cron: '3 22 * * *'   # 19h
   workflow_dispatch:
     inputs:
       teste:
