@@ -1,7 +1,7 @@
 name: Postar no Instagram
 on:
-  # Horarios: 9h, 13h e 19h. O GitHub atrasa/pula agendamentos, entao tenta a cada
-  # 10 min por ate 3h; o postar.py so deixa sair um post por horario. (UTC = Brasilia + 3h)
+  # O GitHub atrasa/pula agendamentos (na pratica dispara ~3x por dia, horas depois).
+  # O postar.py garante no maximo 3 posts por dia, com 2h ou mais entre eles. (UTC = Brasilia + 3h)
   schedule:
     - cron: '4,14,24,34,44,54 12-14 * * *'      # 9h
     - cron: '4,14,24,34,44,54 16-18 * * *'      # 13h

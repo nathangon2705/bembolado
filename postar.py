@@ -10,8 +10,7 @@ API = os.environ.get('IG_API') or f'https://graph.{"instagram" if DIRETO else "f
 MIDIA = os.environ.get('MIDIA_URL', '').rstrip('/')
 TESTE = os.environ.get('TESTE', '') == 'true'
 AGENDADO = os.environ.get('EVENTO', '') == 'schedule'
-HORARIOS, TOLERANCIA = (9, 13, 19), dt.timedelta(hours=3)   # Brasilia
-BRT = dt.timezone(dt.timedelta(hours=-3))
+INTERVALO, JANELA, MAXIMO = dt.timedelta(hours=2), dt.timedelta(hours=16), 3   # ate 3 posts por dia
 
 def arq(n): return os.path.join(AQUI, n)
 def ler(n):
@@ -45,12 +44,9 @@ def guardar(feitos):
     with open(arq('postados.json'), 'w', encoding='utf8') as f: json.dump(sorted(feitos), f)
 
 def deve_postar(agora, posts):
-    """O GitHub atrasa ou pula horarios: ha varias tentativas, e so a primeira de cada horario posta."""
-    agora = agora.astimezone(BRT)
-    for h in HORARIOS:
-        inicio = agora.replace(hour=h, minute=0, second=0, microsecond=0)
-        if inicio <= agora < inicio + TOLERANCIA: return not any(p >= inicio for p in posts)
-    return False
+    """O GitHub dispara com horas de atraso, entao a hora do relogio nao conta:
+    posta se o ultimo post saiu ha 2h ou mais e se sairam menos de 3 nas ultimas 16h."""
+    return all(agora - p >= INTERVALO for p in posts) and sum(agora - p < JANELA for p in posts) < MAXIMO
 
 def main():
     if not TOKEN: sys.exit('Falta o segredo IG_TOKEN.')
@@ -64,7 +60,7 @@ def main():
         nossas = {linha(v['legenda']) for v in fila}
         posts = [dt.datetime.strptime(m['timestamp'], '%Y-%m-%dT%H:%M:%S%z') for m in perfil if linha(m.get('caption')) in nossas]
         if not deve_postar(dt.datetime.now(dt.timezone.utc), posts):
-            print('Este horario ja teve post (ou nao e hora de postar). Nada a fazer.'); return
+            print('Ja teve post ha pouco tempo (ou ja sairam 3 hoje). Nada a fazer.'); return
     prox = None
     for v in fila:
         if v['n'] in feitos: continue
